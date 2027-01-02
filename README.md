@@ -52,8 +52,9 @@ The band above the prompt appears only when a light is yellow or red.
 ## Guard and tool
 
 - Writes to a Studio that isn't in `list_roblox_studios` are refused.
-- When more than one Studio is open, the first write to each asks once
-  (`Allow once`, `Allow for this session`, `Block`). With one Studio open it never asks.
+- When more than one Studio is open, the first write to each asks
+  (`Always allow this place`, `Allow for this session`, `Allow once`, `Block`). A place you always
+  allow is not asked about again. With one Studio open it never asks.
 - `bridge_command` (tool) sets a harness's `Command` attribute and waits for `Seq`,
   returning `Result`. Needs play mode.
 - `tree_search` (tool) searches a snapshot of the place's instance tree kept on disk: ranked

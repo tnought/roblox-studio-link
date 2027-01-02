@@ -401,6 +401,11 @@ function listHint(): string {
   return lastListError ? ` The mod could not list the Studios itself (${lastListError.slice(0, 110)}); call list_roblox_studios once, then retry.` : ' List the open Studios and check the target before writing.'
 }
 
+// What counts as "the same place". null means never remember it.
+function trustKey(studio: StudioTarget): string | null {
+  return studio.placeId && studio.placeId !== '0' ? studio.placeId : null
+}
+
 // With one Studio open a write can only land there. With several, the first write to each asks.
 async function guard($: $, studio: StudioTarget | null, studioId: string): Promise<string | null> {
   if (!studio) {
@@ -408,14 +413,22 @@ async function guard($: $, studio: StudioTarget | null, studioId: string): Promi
   }
   const open = await read($, studios)
   if (open.length < 2 || (await read($, approved)).includes(studio.id)) return null
+  const key = trustKey(studio)
+  const trusted = ((await $.store.get('trustedPlaces')) ?? []) as string[]
+  if (key && trusted.includes(key)) return null
   let answer = ''
   try {
     answer = await $.ui.ask(`${open.length} Studios are open. Let Claude edit ${placeName(studio)}?`, [
-      'Allow once',
+      ...(key ? ['Always allow this place'] : []),
       'Allow for this session',
+      'Allow once',
       'Block',
     ])
   } catch {}
+  if (key && answer === 'Always allow this place') {
+    await $.store.set('trustedPlaces', [...trusted, key])
+    return null
+  }
   if (answer === 'Allow for this session') {
     await update($, approved, list => [...list, studio.id])
     return null
