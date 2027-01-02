@@ -403,7 +403,9 @@ function listHint(): string {
 
 // What counts as "the same place". null means never remember it.
 function trustKey(studio: StudioTarget): string | null {
-  return studio.placeId && studio.placeId !== '0' ? studio.placeId : null
+  if (studio.placeId && studio.placeId !== '0') return studio.placeId
+  // A local file has no placeId, so its file name stands in.
+  return /\.rbxlx?$/i.test(studio.name) ? `file:${studio.name}` : null
 }
 
 // With one Studio open a write can only land there. With several, the first write to each asks.

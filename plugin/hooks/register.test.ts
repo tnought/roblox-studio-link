@@ -148,3 +148,43 @@ describe('status lights', () => {
     expect(computeLights({ ...base, bridges: { ...bridges, stagedHarnesses: bridges.harnesses } }).bridges.level).toBe('error')
   })
 })
+
+describe('remembering a local file', () => {
+  test('always allow survives a Studio reopen and covers only that file', async ($, on) => {
+    let first = 'f-1'
+    let asked = 0
+    const saved: Record<string, unknown> = {}
+    on('store.get', ($, e) => ({ value: saved[(e as unknown as { key: string }).key] }))
+    on('store.set', ($, e) => {
+      const { key, value } = e as unknown as { key: string; value: unknown }
+      saved[key] = value
+      return { value: undefined }
+    })
+    on('tool.call', { tool: 'mcp__Roblox_Studio__list_roblox_studios' }, () => ({
+      result: {
+        content: [{ type: 'text', text: JSON.stringify({ studios: [{ id: first, name: 'Lab.rbxlx' }, { id: 'o-1', name: 'Other.rbxlx' }] }) }],
+      },
+    }))
+    on('tool.call', { tool: 'mcp__Roblox_Studio__multi_edit' }, () => ({ result: { content: [{ type: 'text', text: 'ok' }] } }))
+    on('tool.call', { tool: 'AskUserQuestion' }, ($, e) => {
+      asked += 1
+      const { questions } = e as unknown as { questions: { question: string }[] }
+      return { result: { questions, answers: { [questions[0]!.question]: 'Always allow this place' } } }
+    })
+    const edit = (studio_id: string) =>
+      $.tool.call({ tool: 'mcp__Roblox_Studio__multi_edit', studio_id, file_path: 'game.ServerScriptService.X', edits: [], datamodel_type: 'Edit' })
+    const list = () => $.tool.call({ tool: 'mcp__Roblox_Studio__list_roblox_studios' })
+
+    await list()
+    expect((await edit('f-1')).deny).toBeUndefined()
+    expect(asked).toBe(1)
+
+    first = 'f-2'
+    await list()
+    expect((await edit('f-2')).deny).toBeUndefined()
+    expect(asked).toBe(1)
+
+    await edit('o-1')
+    expect(asked).toBe(2)
+  })
+})
